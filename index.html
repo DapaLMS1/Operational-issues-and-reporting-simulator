@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Operational Issues & Reporting Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --brand-dark-purple: #532A8C;
+            --brand-light-purple: #9D8ABB;
+            --brand-bright-green: #7ABF49;
+            --brand-light-green: #96BF78;
+            --brand-light-grey: #F2F2F2;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--brand-light-grey);
+        }
+        .option-button {
+            background-color: white;
+            border: 2px solid #e5e7eb; /* gray-200 */
+            transition: all 0.2s ease-in-out;
+        }
+        .option-button:hover:not(:disabled) {
+            border-color: var(--brand-light-purple);
+            transform: translateY(-2px);
+        }
+        .option-button:disabled {
+            cursor: default;
+        }
+        .option-button.selected.correct {
+            border-color: var(--brand-bright-green);
+            background-color: #f0fdf4; /* green-50 */
+        }
+        .option-button.selected.incorrect {
+            border-color: #f87171; /* red-400 */
+            background-color: #fef2f2; /* red-50 */
+        }
+        .feedback {
+            display: none;
+            padding: 0.75rem;
+            margin-top: -2px; /* Overlap with button border */
+            border-radius: 0 0 0.5rem 0.5rem;
+            font-size: 0.875rem;
+            border-width: 0 2px 2px 2px;
+        }
+        .feedback.correct {
+            color: #166534; /* green-800 */
+            border-color: var(--brand-bright-green);
+        }
+        .feedback.incorrect {
+            color: #991b1b; /* red-800 */
+            border-color: #f87171; /* red-400 */
+        }
+        #next-issue-btn {
+            background-color: var(--brand-light-green);
+            color: white;
+            transition: background-color 0.3s;
+        }
+        #next-issue-btn:hover {
+            background-color: var(--brand-bright-green);
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex items-center justify-center min-h-screen p-4">
+
+    <div id="activity-container" class="w-full max-w-3xl mx-auto bg-white p-6 sm:p-8 rounded-2xl shadow-lg">
+        
+        <div class="text-center mb-6">
+            <p class="text-slate-600 text-lg mt-2">For each issue, click on the different options to explore the consequences of each action.</p>
+        </div>
+
+        <!-- Issue Display -->
+        <div id="issue-card" class="bg-slate-50 border border-slate-200 rounded-xl p-6 mb-6">
+            <h2 class="text-xl font-bold text-slate-700 mb-3">Operational Issue:</h2>
+            <p id="issue-text" class="text-slate-600 text-lg"></p>
+        </div>
+
+        <!-- Questions -->
+        <div id="questions-container" class="space-y-8">
+            <div>
+                <h3 class="font-semibold text-lg text-slate-800 mb-3">1. What are the consequences of these actions?</h3>
+                <div id="action-options" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+            </div>
+            <div>
+                <h3 class="font-semibold text-lg text-slate-800 mb-3">2. What are the consequences of reporting to these people?</h3>
+                <div id="report-options" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+            </div>
+        </div>
+        
+        <!-- Navigation -->
+        <div class="mt-8 text-center">
+            <button id="next-issue-btn" class="font-bold py-3 px-8 rounded-lg text-lg">Next Issue</button>
+        </div>
+
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DATA ---
+            const issuesData = [
+                {
+                    issue: "The autoclave is making a loud, unusual rattling noise during the heating phase.",
+                    actions: {
+                        options: [
+                            { text: "Stop the cycle immediately", correct: true, consequence: "This is the correct action. It prevents potential catastrophic failure of the machine and ensures your safety. The noise could signify a serious mechanical fault." },
+                            { text: "Continue the cycle and listen", correct: false, consequence: "This is dangerous. Continuing the cycle could lead to major equipment damage, a failed load, or even a safety hazard if a component fails under pressure." },
+                            { text: "Look for the user manual", correct: false, consequence: "While a good thought, your immediate priority is to stop the potentially unsafe operation. You can consult the manual after the machine is safely shut down." },
+                            { text: "Ask a colleague what they think", correct: false, consequence: "This delays the critical action of stopping the machine. Safety protocols require you to act decisively to prevent harm or damage." }
+                        ]
+                    },
+                    reports: {
+                        options: [
+                            { text: "Practice Manager / Senior Staff", correct: true, consequence: "Correct. This ensures the issue is officially logged and a qualified technician is called. It follows the proper chain of command for equipment faults." },
+                            { text: "The equipment manufacturer", correct: false, consequence: "Your first point of contact should be internal management. They will then coordinate with the appropriate service agent or manufacturer." },
+                            { text: "Reception staff", correct: false, consequence: "While they may need to know the machine is down, they are not responsible for managing the fault or arranging repairs. This is an operational issue." },
+                            { text: "No one, just write it down", correct: false, consequence: "This is a serious breach of protocol. A verbal report is essential to ensure the issue is addressed promptly and the machine isn't used by others." }
+                        ]
+                    }
+                },
+                {
+                    issue: "The distilled water reservoir is empty, and you cannot find any spare distilled water in the sterilisation room.",
+                    actions: {
+                        options: [
+                            { text: "Use tap water for one cycle", correct: false, consequence: "This would cause immediate and long-term damage. Tap water contains minerals that will clog and corrode the autoclave's internal components, leading to expensive repairs." },
+                            { text: "Run the next cycle dry", correct: false, consequence: "This is impossible and dangerous. The autoclave's safety sensors will prevent the cycle from starting, and if they failed, it would cause the heating element to burn out." },
+                            { text: "Do not start any new cycles", correct: true, consequence: "Correct. This is the only safe and responsible action. It prevents equipment damage and ensures no non-compliant cycles are run." },
+                            { text: "Wait for someone else to notice", correct: false, consequence: "This leads to unnecessary downtime. Proactively reporting the issue ensures the problem is solved quickly so the workflow can resume." }
+                        ]
+                    },
+                    reports: {
+                        options: [
+                            { text: "Practice Manager / Stock Controller", correct: true, consequence: "Correct. This ensures supplies are reordered promptly, minimising disruption to the practice's clinical schedule." },
+                            { text: "The last person who used it", correct: false, consequence: "While it's good to know, the priority is not blame but solving the supply issue. Reporting up the chain is the professional approach." },
+                            { text: "The water delivery company", correct: false, consequence: "This is not your responsibility. The designated stock controller or manager handles all supplier communications." },
+                            { text: "A junior dental assistant", correct: false, consequence: "You should always report to a senior staff member or the person directly responsible for inventory to ensure the correct action is taken." }
+                        ]
+                    }
+                },
+                {
+                    issue: "After a cycle, you notice a small tear in the rubber door gasket (seal) that was not there before.",
+                    actions: {
+                        options: [
+                            { text: "Try to patch it with tape", correct: false, consequence: "This is an unsafe and ineffective fix. Tape will not withstand the high pressure and temperature of a cycle and will guarantee a sterilisation failure." },
+                            { text: "Run another cycle to see if it leaks", correct: false, consequence: "This is a waste of time and resources, and knowingly running a faulty machine is a breach of protocol. A visible tear guarantees a leak." },
+                            { text: "Label the machine 'OUT OF SERVICE'", correct: true, consequence: "Correct. This is the most critical step to prevent anyone else from using a compromised machine, which would lead to non-sterile instruments." },
+                            { text: "Ignore it as it's only a small tear", correct: false, consequence: "Even a tiny tear is a major fault. It will prevent the chamber from reaching the required pressure, causing every subsequent cycle to fail." }
+                        ]
+                    },
+                    reports: {
+                        options: [
+                            { text: "Practice Manager / Senior Staff", correct: true, consequence: "Correct. Management must be informed so they can log the fault and schedule a repair. This is a critical equipment failure." },
+                            { text: "The cleaning staff", correct: false, consequence: "This is a mechanical fault, not a cleaning issue. It must be reported to someone with the authority to arrange a technical repair." },
+                            { text: "The sales representative", correct: false, consequence: "A sales rep cannot arrange repairs. You must report internally to management, who will contact an authorised service technician." },
+                            { text: "Your closest colleague", correct: false, consequence: "While you should inform your team, the official report must go to a manager or supervisor to ensure proper procedure is followed." }
+                        ]
+                    }
+                },
+                {
+                    issue: "The printer has run out of paper, and you cannot find any replacement rolls in the usual storage area.",
+                    actions: {
+                        options: [
+                            { text: "Run cycles without printouts", correct: false, consequence: "This is a major compliance breach. Without a printout, you have no physical proof the cycle ran correctly, and the instruments cannot be legally released for use." },
+                            { text: "Write the cycle data by hand", correct: false, consequence: "Handwritten notes are not a valid substitute for the machine's official data log. This would not be accepted during an audit and makes the load non-compliant." },
+                            { text: "Do not run any more documented cycles", correct: true, consequence: "Correct. This upholds your duty of care and compliance with Australian standards. Every cycle must be documented with a valid printout." },
+                            { text: "Borrow paper from the office printer", correct: false, consequence: "This will not work. Autoclave printers require specific thermal paper. Using the wrong paper could damage the printer mechanism." }
+                        ]
+                    },
+                    reports: {
+                        options: [
+                            { text: "Practice Manager / Office Administrator", correct: true, consequence: "Correct. Reporting to the person in charge of supplies ensures the correct type of thermal paper is ordered and restocked." },
+                            { text: "The IT department", correct: false, consequence: "This is a consumable supply issue, not a technical or network problem. IT is not responsible for ordering paper." },
+                            { text: "A colleague from another department", correct: false, consequence: "This is inefficient. The report must go to the person with the authority and responsibility to manage practice supplies." },
+                            { text: "No one, just wait for paper to appear", correct: false, consequence: "This causes significant delays in instrument processing and shows a lack of initiative. Proactive reporting is essential." }
+                        ]
+                    }
+                },
+                 {
+                    issue: "The weekly biological indicator (spore test) result has come back from the lab as 'positive'.",
+                    actions: {
+                        options: [
+                            { text: "Recall all loads since the last good test", correct: true, consequence: "Correct. This is the only safe action. A positive spore test means the steriliser is not killing microorganisms, and all instruments processed during that period are potentially contaminated." },
+                            { text: "Assume it was a faulty test and continue", correct: false, consequence: "This is extremely dangerous and negligent. Ignoring a positive spore test puts patients at direct risk of infection from non-sterile instruments." },
+                            { text: "Only recall the most recent load", correct: false, consequence: "This is insufficient. You cannot know when the steriliser started failing, so you must recall every load processed since the last known successful test." },
+                            { text: "Run a new spore test immediately", correct: false, consequence: "While a new test will be needed after servicing, your first priority is to retrieve all potentially non-sterile instruments to protect patients." }
+                        ]
+                    },
+                    reports: {
+                        options: [
+                            { text: "Practice Manager & Infection Control Lead", correct: true, consequence: "Correct. This is a critical incident that requires immediate management oversight to handle the instrument recall and coordinate an urgent service call." },
+                            { text: "The laboratory that ran the test", correct: false, consequence: "The lab has done its job by providing the result. Your responsibility is to report the failure internally to initiate the recall and repair process." },
+                            { text: "All staff members via group chat", correct: false, consequence: "While the team needs to know, the official report must go directly to management first to ensure a coordinated and controlled response." },
+                            { text: "No one, just handle it yourself", correct: false, consequence: "This is a serious breach of protocol. A positive spore test is a major event that must be managed at a senior level and documented thoroughly." }
+                        ]
+                    }
+                }
+            ];
+
+            let currentIssueIndex = 0;
+
+            const issueText = document.getElementById('issue-text');
+            const actionOptionsContainer = document.getElementById('action-options');
+            const reportOptionsContainer = document.getElementById('report-options');
+            const nextIssueBtn = document.getElementById('next-issue-btn');
+
+            function renderIssue(index) {
+                const issue = issuesData[index];
+                issueText.textContent = issue.issue;
+
+                actionOptionsContainer.innerHTML = '';
+                reportOptionsContainer.innerHTML = '';
+
+                const createOption = (option) => {
+                    const wrapper = document.createElement('div');
+                    const button = document.createElement('button');
+                    button.className = 'option-button p-4 text-left rounded-lg w-full';
+                    button.textContent = option.text;
+                    
+                    const feedback = document.createElement('div');
+                    feedback.className = option.correct ? 'feedback correct' : 'feedback incorrect';
+                    feedback.innerHTML = `<strong>Consequence:</strong> ${option.consequence}`;
+
+                    button.addEventListener('click', () => {
+                        button.disabled = true;
+                        button.classList.add('selected');
+                        button.classList.add(option.correct ? 'correct' : 'incorrect');
+                        feedback.style.display = 'block';
+                    });
+                    
+                    wrapper.appendChild(button);
+                    wrapper.appendChild(feedback);
+                    return wrapper;
+                };
+
+                issue.actions.options.forEach(option => {
+                    actionOptionsContainer.appendChild(createOption(option));
+                });
+
+                issue.reports.options.forEach(option => {
+                    reportOptionsContainer.appendChild(createOption(option));
+                });
+                
+                if(currentIssueIndex === issuesData.length - 1) {
+                    nextIssueBtn.textContent = 'Finish & Restart';
+                } else {
+                    nextIssueBtn.textContent = 'Next Issue';
+                }
+            }
+
+            nextIssueBtn.addEventListener('click', () => {
+                currentIssueIndex++;
+                if (currentIssueIndex >= issuesData.length) {
+                    currentIssueIndex = 0;
+                }
+                renderIssue(currentIssueIndex);
+            });
+
+            renderIssue(currentIssueIndex);
+        });
+    </script>
+</body>
+</html>
